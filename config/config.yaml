@@ -1,0 +1,14 @@
+samples: config/samples.tsv
+
+reference:
+  # Hedin/2 gene models (Faba Bean Genome Consortium), distributed by Ensembl Plants
+  cdna_url: https://ftp.ensemblgenomes.ebi.ac.uk/pub/plants/current/fasta/vicia_faba/cdna/Vicia_faba.Hedin2_genome_v1.cdna.all.fa.gz
+
+threads:
+  fastp: 6
+  salmon_index: 12
+  salmon_quant: 10
+
+# Set to an integer (e.g. 5000000) to keep only the first N read pairs per sample.
+# Leave as null to use all reads.
+subsample_pairs: null

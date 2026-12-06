@@ -1,0 +1,14 @@
+name: faba
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - python=3.11
+  - snakemake>=8
+  - snakemake-executor-plugin-slurm
+  - pandas
+  - wget
+  - fastp
+  - salmon>=1.10
+  - multiqc

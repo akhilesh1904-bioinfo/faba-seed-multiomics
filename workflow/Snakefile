@@ -1,0 +1,116 @@
+"""
+Faba bean seed development: RNA-seq quantification
+Download (ENA) -> QC/trim (fastp) -> quantify (Salmon, Hedin/2 transcripts) -> MultiQC
+
+Raw and trimmed FASTQ files are marked temp() and deleted once a sample is
+quantified, so disk use stays low.
+"""
+import pandas as pd
+
+configfile: "config/config.yaml"
+
+SAMPLES = pd.read_csv(config["samples"], sep="\t").set_index("sample", drop=False)
+NAMES = SAMPLES.index.tolist()
+SUB = config.get("subsample_pairs")
+
+
+rule all:
+    input:
+        expand("results/salmon/{s}/quant.sf", s=NAMES),
+        "results/reference/tx2gene.tsv",
+        "results/qc/multiqc_report.html",
+
+
+# ---------------- reference ----------------
+rule download_reference:
+    output: "resources/hedin2_cdna.fa.gz"
+    params: url=config["reference"]["cdna_url"]
+    log: "logs/download_reference.log"
+    resources: downloads=1
+    shell: "wget -q -O {output} {params.url} 2> {log}"
+
+
+rule tx2gene:
+    input: "resources/hedin2_cdna.fa.gz"
+    output: "results/reference/tx2gene.tsv"
+    shell: "python scripts/make_tx2gene.py {input} {output}"
+
+
+rule salmon_index:
+    input: "resources/hedin2_cdna.fa.gz"
+    output: directory("resources/salmon_index")
+    threads: config["threads"]["salmon_index"]
+    log: "logs/salmon_index.log"
+    shell: "salmon index -t {input} -i {output} -k 31 -p {threads} > {log} 2>&1"
+
+
+# ---------------- reads ----------------
+rule download_fastq:
+    output:
+        r1=temp("data/raw/{s}_1.fastq.gz"),
+        r2=temp("data/raw/{s}_2.fastq.gz"),
+    params:
+        u1=lambda w: SAMPLES.loc[w.s, "fq1_url"],
+        u2=lambda w: SAMPLES.loc[w.s, "fq2_url"],
+        m1=lambda w: SAMPLES.loc[w.s, "fq1_md5"],
+        m2=lambda w: SAMPLES.loc[w.s, "fq2_md5"],
+    log: "logs/download/{s}.log"
+    resources: downloads=1
+    retries: 1
+    shell:
+        """
+        bash scripts/download_verify.sh {params.u1} {params.m1} {output.r1} >  {log} 2>&1
+        bash scripts/download_verify.sh {params.u2} {params.m2} {output.r2} >> {log} 2>&1
+        """
+
+
+rule fastp:
+    input:
+        r1="data/raw/{s}_1.fastq.gz",
+        r2="data/raw/{s}_2.fastq.gz",
+    output:
+        r1=temp("data/trimmed/{s}_1.fastq.gz"),
+        r2=temp("data/trimmed/{s}_2.fastq.gz"),
+        json="results/qc/fastp/{s}.fastp.json",
+        html="results/qc/fastp/{s}.fastp.html",
+    params:
+        sub=f"--reads_to_process {SUB}" if SUB else "",
+    threads: config["threads"]["fastp"]
+    priority: 5
+    log: "logs/fastp/{s}.log"
+    shell:
+        """
+        fastp -i {input.r1} -I {input.r2} -o {output.r1} -O {output.r2} \
+              --detect_adapter_for_pe --thread {threads} {params.sub} \
+              -j {output.json} -h {output.html} > {log} 2>&1
+        """
+
+
+rule salmon_quant:
+    input:
+        r1="data/trimmed/{s}_1.fastq.gz",
+        r2="data/trimmed/{s}_2.fastq.gz",
+        index="resources/salmon_index",
+    output:
+        quant="results/salmon/{s}/quant.sf",
+        meta="results/salmon/{s}/aux_info/meta_info.json",
+    params: outdir="results/salmon/{s}"
+    threads: config["threads"]["salmon_quant"]
+    priority: 10
+    log: "logs/salmon/{s}.log"
+    shell:
+        """
+        salmon quant -i {input.index} -l A -1 {input.r1} -2 {input.r2} \
+              --validateMappings --gcBias --seqBias -p {threads} \
+              -o {params.outdir} > {log} 2>&1
+        """
+
+
+rule multiqc:
+    input:
+        expand("results/qc/fastp/{s}.fastp.json", s=NAMES),
+        expand("results/salmon/{s}/quant.sf", s=NAMES),
+    output: "results/qc/multiqc_report.html"
+    log: "logs/multiqc.log"
+    shell:
+        "multiqc results/qc/fastp results/salmon -o results/qc -n multiqc_report.html -f > {log} 2>&1"

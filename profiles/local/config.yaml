@@ -1,0 +1,8 @@
+# Laptop / workstation: 8-core, 16-thread CPU, ~18 GB RAM given to WSL
+cores: 14
+resources:
+  - downloads=2      # at most 2 samples downloading at once
+keep-going: true
+rerun-incomplete: true
+printshellcmds: true
+latency-wait: 10

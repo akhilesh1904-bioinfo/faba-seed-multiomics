@@ -1,0 +1,14 @@
+name: faba-r
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base
+  - bioconductor-tximport
+  - bioconductor-deseq2
+  - r-ashr
+  - r-pheatmap
+  - r-ggplot2
+  - r-jsonlite
+  - r-readr
+  - diamond

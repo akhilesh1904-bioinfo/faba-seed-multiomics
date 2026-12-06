@@ -1,0 +1,20 @@
+# HPC cluster with SLURM (requires snakemake-executor-plugin-slurm).
+# Run with: snakemake --profile profiles/slurm
+executor: slurm
+jobs: 32
+resources:
+  - downloads=4
+default-resources:
+  slurm_partition: "normal"     # change to your cluster's partition
+  slurm_account: "your_account" # change to your allocation
+  mem_mb: 16000
+  runtime: 240                  # minutes
+set-resources:
+  salmon_index:
+    mem_mb: 32000
+  download_fastq:
+    runtime: 120
+keep-going: true
+rerun-incomplete: true
+printshellcmds: true
+latency-wait: 60

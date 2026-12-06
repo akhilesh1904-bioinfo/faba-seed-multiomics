@@ -1,0 +1,12 @@
+# large data and generated outputs (not for GitHub)
+data/
+resources/
+results/
+logs/
+.snakemake/
+*.fastq.gz
+*.fq.gz
+*.rds
+*.log
+# Windows download junk
+*Zone.Identifier
